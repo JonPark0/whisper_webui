@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased] - 2026-12-22
+
+### Changed
+- **UI follows the Palnarium Tools design system**: a toolbar over resizable, foldable panes
+  (one pane at a time behind word tabs on phones), controls as words, states told by words and
+  a hairline instead of colour, square corners, one light/dark ink-and-paper token set
+  (`frontend/src/styles`). Theme, layout reset, engine details and links moved from the footer
+  into a Settings sheet. The app is titled "Whisper WebUI".
+
+### Security
+- Frontend: react-router 7, Vite 7, axios 1.22 and refreshed transitive packages; `npm audit`
+  reports 0 vulnerabilities (was 24). Removed the unused `@tanstack/react-table` and
+  `@tailwindcss/typography`. Local builds need Node 20.19+ or 22.12+.
+- Backend: raised FastAPI/Starlette, transformers (now 5.x), torch, python-multipart and
+  python-dotenv past their known vulnerabilities. In Docker, torch still comes from the NVIDIA
+  base image.
+
 ## [Unreleased] - 2026-09-25
 
 ### Changed

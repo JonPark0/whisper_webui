@@ -69,7 +69,7 @@ Whisper WebUI is a full-stack web application for audio transcription and enhanc
 **Key Technologies:**
 - **Vite**: Fast build tool and dev server
 - **React**: UI component framework
-- **TailwindCSS**: Utility-first CSS framework
+- **TailwindCSS**: Layout utilities; colour, type and components follow the Palnarium Tools design system (`src/styles/`)
 - **Axios**: HTTP client for API communication
 
 **Main Pages:**
@@ -308,13 +308,13 @@ See [Security Guide](security.md) for detailed information.
 |-----------|-----------|---------|
 | Frontend Framework | Vite + React | Latest |
 | CSS Framework | TailwindCSS | Latest |
-| Backend Framework | FastAPI | 0.109+ |
+| Backend Framework | FastAPI | 0.168+ |
 | Task Queue | Celery + Redis | 5.3+ |
 | Database | SQLite | 3.x |
 | AI Models | Whisper (HF) + Gemini | Latest |
 | Container Runtime | Docker Compose | Latest |
 | Python Runtime | Python | 3.11+ |
-| Node Runtime | Node.js | 20+ |
+| Node Runtime | Node.js | 20.19+ |
 
 ## Next Steps
 

@@ -3,30 +3,21 @@ import { TranscribePage } from './pages/TranscribePage';
 import { EnhancePage } from './pages/EnhancePage';
 import ArchivePage from './pages/ArchivePage';
 import { TranscriptPage } from './pages/TranscriptPage';
-import { TopBar } from './components/layout/TopBar';
-import { Footer } from './components/layout/Footer';
-import { ConfirmProvider } from './components/ui/Dialog';
+import { Toolbar } from './components/layout/Toolbar';
+import { ConfirmProvider } from './components/ui/Sheet';
 
 function App() {
   return (
-    <Router
-      future={{
-        v7_startTransition: true,
-        v7_relativeSplatPath: true,
-      }}
-    >
+    <Router>
       <ConfirmProvider>
-        <div className="min-h-screen flex flex-col bg-surface">
-          <TopBar />
-          <div className="flex-1">
-            <Routes>
-              <Route path="/" element={<TranscribePage />} />
-              <Route path="/enhance" element={<EnhancePage />} />
-              <Route path="/archive" element={<ArchivePage />} />
-              <Route path="/jobs/:jobId" element={<TranscriptPage />} />
-            </Routes>
-          </div>
-          <Footer />
+        <div className="app-shell">
+          <Toolbar />
+          <Routes>
+            <Route path="/" element={<TranscribePage />} />
+            <Route path="/enhance" element={<EnhancePage />} />
+            <Route path="/archive" element={<ArchivePage />} />
+            <Route path="/jobs/:jobId" element={<TranscriptPage />} />
+          </Routes>
         </div>
       </ConfirmProvider>
     </Router>

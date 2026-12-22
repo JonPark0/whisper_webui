@@ -1,11 +1,12 @@
-import { useRef, useState } from 'react';
-import { Icon } from './Icon';
-import { ProgressBar } from './ProgressBar';
+import { useEffect, useRef, useState } from 'react';
+import { Progress } from './Feedback';
 
 export const AUDIO_EXTENSIONS = ['.mp3', '.wav', '.flac', '.aac', '.ogg', '.m4a', '.wma'];
 
-// Figma "Dropzone": Idle | Drag Over | Uploading. The whole area is a button
-// (Enter/Space opens the picker) and stays usable while uploads run.
+const hasFiles = (e) => Array.from(e.dataTransfer?.types || []).includes('Files');
+
+// Palnarium Tools "DropZone": a band between two rules. The band is a button
+// (Enter/Space opens the picker); drops are accepted on the whole page.
 export const Dropzone = ({ onFiles, uploads = [], maxSizeLabel = '500 MB' }) => {
   const inputRef = useRef(null);
   const [dragOver, setDragOver] = useState(false);
@@ -15,39 +16,42 @@ export const Dropzone = ({ onFiles, uploads = [], maxSizeLabel = '500 MB' }) => 
     const files = Array.from(fileList || []);
     if (files.length) onFiles(files);
   };
+  const acceptRef = useRef(accept);
+  useEffect(() => { acceptRef.current = accept; });
+
+  useEffect(() => {
+    const over = (e) => { if (hasFiles(e)) { e.preventDefault(); setDragOver(true); } };
+    // relatedTarget is null only when the pointer leaves the window
+    const leave = (e) => { if (!e.relatedTarget) setDragOver(false); };
+    const drop = (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      setDragOver(false);
+      acceptRef.current(e.dataTransfer.files);
+    };
+    window.addEventListener('dragover', over);
+    window.addEventListener('dragleave', leave);
+    window.addEventListener('drop', drop);
+    return () => {
+      window.removeEventListener('dragover', over);
+      window.removeEventListener('dragleave', leave);
+      window.removeEventListener('drop', drop);
+    };
+  }, []);
 
   return (
-    <div>
-      <button
-        type="button"
-        onClick={() => inputRef.current?.click()}
-        onDragEnter={(e) => { e.preventDefault(); setDragOver(true); }}
-        onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-        onDragLeave={(e) => { e.preventDefault(); setDragOver(false); }}
-        onDrop={(e) => { e.preventDefault(); setDragOver(false); accept(e.dataTransfer.files); }}
-        className={`w-full h-[200px] flex flex-col items-center justify-center gap-2 rounded-lg border-dashed transition-colors ${
-          dragOver ? 'border-2 border-accent bg-accent-subtle' : 'border-[1.5px] border-line-strong bg-surface hover:bg-canvas'
-        }`}
-      >
-        <span className={`flex h-12 w-12 items-center justify-center rounded-full ${dragOver ? 'bg-accent text-on-accent' : 'bg-accent-subtle text-accent-text'}`}>
-          <Icon name="upload" size={24} />
-        </span>
-        {uploading ? (
-          <span className="w-full max-w-sm flex flex-col items-center gap-2">
-            <span className="font-sans text-body font-medium text-ink truncate max-w-full">
-              Uploading {uploading.name}
-              {uploads.length > 1 && ` · ${uploads.findIndex((u) => u === uploading) + 1} of ${uploads.length}`}
-            </span>
-            <ProgressBar value={uploading.progress} showValue label={`Uploading ${uploading.name}`} />
-          </span>
+    <>
+      <button type="button" className={`pt-drop ${dragOver ? 'is-over' : ''}`} onClick={() => inputRef.current?.click()}>
+        {uploading && !dragOver ? (
+          <Progress value={uploading.progress} label={`Uploading ${uploading.name}`}>
+            Uploading {uploading.name}
+            {uploads.length > 1 && ` · ${uploads.indexOf(uploading) + 1} of ${uploads.length}`}
+            {` · ${Math.round(uploading.progress)}%`}
+          </Progress>
         ) : (
           <>
-            <span className="font-sans text-body font-medium text-ink">
-              {dragOver ? 'Release to upload' : 'Drop audio files here, or browse'}
-            </span>
-            <span className="font-display text-caption font-light text-ink-3">
-              MP3 · WAV · FLAC · AAC · OGG · M4A · WMA — up to {maxSizeLabel} each
-            </span>
+            <span className="text-ink">{dragOver ? 'Release to upload' : 'Drop audio files here, or browse'}</span>
+            {!dragOver && <span>MP3, WAV, FLAC, AAC, OGG, M4A, WMA · up to {maxSizeLabel}</span>}
           </>
         )}
       </button>
@@ -59,6 +63,6 @@ export const Dropzone = ({ onFiles, uploads = [], maxSizeLabel = '500 MB' }) => 
         className="hidden"
         onChange={(e) => { accept(e.target.files); e.target.value = ''; }}
       />
-    </div>
+    </>
   );
 };

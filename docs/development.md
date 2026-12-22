@@ -19,7 +19,7 @@ Complete guide for setting up and developing Whisper WebUI.
 - **Docker** (20.10+) and **Docker Compose** (2.0+)
 - **Git** (2.30+)
 - **Python** (3.11+) - for local backend development
-- **Node.js** (20+) and **npm** - for local frontend development
+- **Node.js** (20.19+ or 22.12+) and **npm** - for local frontend development
 - **CUDA Toolkit** (optional, for GPU acceleration)
 
 ### Recommended Tools
@@ -213,14 +213,15 @@ frontend/
 │   │   ├── EnhancePage.jsx
 │   │   └── ArchivePage.jsx
 │   ├── components/           # Reusable components
-│   │   ├── AudioUploader.jsx
-│   │   ├── TranscriptViewer.jsx
-│   │   └── JobQueue.jsx
+│   │   ├── layout/           # Toolbar, Workspace (panes)
+│   │   ├── ui/               # Word, WordToggle, Field, Sheet, …
+│   │   └── JobList.jsx
 │   ├── hooks/                # Custom React hooks
 │   │   └── useJobs.js
 │   ├── services/             # API client
 │   │   └── api.js
-│   └── index.css             # Global styles
+│   ├── styles/               # Palnarium Tools tokens and component rules
+│   └── index.css             # Fonts and entry stylesheet
 ├── package.json              # Node dependencies
 ├── vite.config.js            # Vite configuration
 └── Dockerfile                # Docker image definition

@@ -1,16 +1,15 @@
-import { Button } from './ui/Button';
-import { ProgressBar } from './ui/ProgressBar';
-import { StatusBadge } from './ui/StatusBadge';
+import { InlineError, Progress } from './ui/Feedback';
+import { Word, WordLink } from './ui/Word';
 import { formatClock, formatSpan, jobTitle, parseUtc, relativeTime } from '../lib/format';
 
-// One detail line, built only from what the API knows about the job.
-const detailFor = (job, jobsAhead) => {
+// The state in words, built only from what the API knows about the job.
+const statusFor = (job, jobsAhead) => {
   switch (job.status) {
     case 'processing':
-      return job.stage_message || `${Math.round(job.progress)}% done`;
+      return `Processing · ${Math.round(job.progress)}%${job.stage_message ? ` · ${job.stage_message}` : ''}`;
     case 'pending':
-      if (jobsAhead == null) return 'Waiting in the queue';
-      return jobsAhead === 0 ? 'Next up' : `Waiting — ${jobsAhead} job${jobsAhead === 1 ? '' : 's'} ahead`;
+      if (jobsAhead == null) return 'Queued';
+      return jobsAhead === 0 ? 'Queued · next up' : `Queued · ${jobsAhead} ahead`;
     case 'completed': {
       const start = parseUtc(job.started_at);
       const end = parseUtc(job.completed_at);
@@ -23,8 +22,6 @@ const detailFor = (job, jobsAhead) => {
         : '';
       return `Done in ${formatSpan(took)}${speed}`;
     }
-    case 'failed':
-      return job.error_message || 'Failed without an error message';
     default:
       return '';
   }
@@ -42,28 +39,31 @@ const metaFor = (job, now) =>
     .filter(Boolean)
     .join(' · ');
 
-export const JobItem = ({ job, jobsAhead, now, title, onView, onDownload, onArchive, onRestore, onDelete }) => {
+export const JobItem = ({ job, jobsAhead, now, onDownload, onArchive, onRestore, onDelete }) => {
   const done = job.status === 'completed';
-  const failed = job.status === 'failed';
-  const name = title || jobTitle(job);
+  const name = jobTitle(job);
   return (
-    <article className="border-t border-line py-5 flex flex-col gap-1.5" aria-label={name}>
-      <div className="flex flex-wrap items-center gap-x-4">
-        <h3 className="basis-full sm:basis-0 flex-1 min-w-0 font-display text-title font-light text-ink truncate" title={name}>{name}</h3>
-        <div className="flex flex-wrap items-center gap-x-3.5 shrink-0">
-          {done && onView && <Button variant="link" onClick={() => onView(job)}>View</Button>}
-          {done && onDownload && <Button variant="link" onClick={() => onDownload(job)}>Download</Button>}
-          {done && onArchive && <Button variant="link" onClick={() => onArchive(job)}>Archive</Button>}
-          {onRestore && <Button variant="link" onClick={() => onRestore(job)}>Restore</Button>}
-          {onDelete && <Button variant="link-danger" onClick={() => onDelete(job)}>Delete</Button>}
+    <li className="app-job" aria-label={name}>
+      <div className="app-job__top">
+        <h3 className="app-job__name" title={name}>{name}</h3>
+        <div className="app-job__acts">
+          {done && <WordLink to={`/jobs/${job.id}`}>View</WordLink>}
+          {done && onDownload && <Word onClick={() => onDownload(job)}>Download</Word>}
+          {done && onArchive && <Word quiet onClick={() => onArchive(job)}>Archive</Word>}
+          {onRestore && <Word quiet onClick={() => onRestore(job)}>Restore</Word>}
+          {onDelete && <Word quiet onClick={() => onDelete(job)}>Delete</Word>}
         </div>
       </div>
-      <p className={`font-sans text-body ${failed ? 'text-danger-text' : 'text-ink-2'}`}>{detailFor(job, jobsAhead)}</p>
-      {job.status === 'processing' && <ProgressBar value={job.progress} label={`${name} progress`} />}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <StatusBadge status={job.status} suffix={job.status === 'processing' ? `${Math.round(job.progress)}%` : undefined} />
-        <span className="font-display text-caption font-light text-ink-3">{metaFor(job, now)}</span>
+      {job.status === 'failed' && (
+        <InlineError className="pt-caption">{job.error_message || 'Failed without an error message'}</InlineError>
+      )}
+      {job.status === 'processing' && (
+        <Progress value={job.progress} label={`${name} progress`}>{statusFor(job, jobsAhead)}</Progress>
+      )}
+      <div className="pt-caption pt-tnum flex flex-wrap gap-x-4">
+        {(done || job.status === 'pending') && <span>{statusFor(job, jobsAhead)}</span>}
+        <span className="pt-quiet">{metaFor(job, now)}</span>
       </div>
-    </article>
+    </li>
   );
 };

@@ -1,0 +1,34 @@
+/*
+ * Palnarium Tools tokens (design system "Palnarium Tools", tokens.json).
+ * Token names are the system's own. light-dark() follows color-scheme, which
+ * follows the OS unless the user picked a theme (data-theme on <html>).
+ */
+:root {
+  color-scheme: light dark;
+
+  --ink: light-dark(#141414, #ececea);
+  --quiet: light-dark(#6b6b68, #a3a3a0);
+  --muted: #8c8c8c;
+  --paper: light-dark(#ffffff, #141414);
+  --line: light-dark(#e7e7e4, #2c2c2a);
+  --wash: light-dark(#f6f6f4, #1e1e1d);
+  --veil: light-dark(rgba(255, 255, 255, 0.7), rgba(20, 20, 20, 0.7));
+
+  --font-sans: "Exo 2", "Pretendard", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", "Pretendard", ui-monospace, Menlo, Consolas, monospace;
+  --w: 300;
+  --w-hover: 400;
+  --lh-tight: 1.2;
+  --lh-body: 1.55;
+
+  --s: 8px;
+  --row: 32px;
+  --hit: 44px;
+  --bar: 48px;
+  --sheet: 420px;
+  --pane-min: 240px;
+  --measure: 760px; /* transcript column: timestamps plus text */
+  --radius-round: 50%;
+}
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }

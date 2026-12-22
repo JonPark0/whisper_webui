@@ -1,23 +1,21 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { apiService } from '../services/api';
 import { useDebounced, useJobs, useNow } from '../hooks/useJobs';
 import { downloadBlob, errorText, jobTitle, stem } from '../lib/format';
 import { JobItem } from './JobItem';
-import { Alert } from './ui/Alert';
-import { useConfirm } from './ui/Dialog';
+import { InlineError } from './ui/Feedback';
 import { SearchField } from './ui/Field';
 import { Pagination } from './ui/Pagination';
-import { Section } from './layout/PageSplit';
+import { useConfirm } from './ui/Sheet';
+import { Pane } from './layout/Workspace';
 
 const PAGE_SIZE = 10;
 
 /**
- * Titled, searchable, paginated job list in the Figma "Queue" layout.
+ * A searchable, paginated list of jobs in a pane of its own.
  * mode: 'active' (Archive action) | 'archive' (Restore action).
  */
-export const JobList = ({ title, jobType, mode = 'active', emptyText, onRefetchReady, runningCount = 0 }) => {
-  const navigate = useNavigate();
+export const JobList = ({ paneId, title, note, jobType, mode = 'active', emptyText, onRefetchReady, runningCount = 0 }) => {
   const confirm = useConfirm();
   const now = useNow();
   const [search, setSearch] = useState('');
@@ -49,7 +47,6 @@ export const JobList = ({ title, jobType, mode = 'active', emptyText, onRefetchR
   const jobsAhead = (job) => runningCount + pendingOldestFirst.indexOf(job.id);
 
   const handlers = {
-    onView: (job) => navigate(`/jobs/${job.id}`),
     onDownload: (job) => run(async () => {
       const blob = await apiService.downloadResult(job.id);
       downloadBlob(blob, `${stem(jobTitle(job)).replace(' — clean-up', '_clean-up')}.md`);
@@ -64,20 +61,23 @@ export const JobList = ({ title, jobType, mode = 'active', emptyText, onRefetchR
           ? 'The transcript file is deleted permanently. This cannot be undone.'
           : 'The job is removed from the list. This cannot be undone.',
         confirmLabel: 'Delete',
-        tone: 'danger',
       });
       if (ok) run(() => apiService.deleteJob(job.id), 'Could not delete the job');
     },
   };
 
   return (
-    <Section
+    <Pane
+      id={paneId}
       title={title}
-      actions={<SearchField value={search} onChange={setSearch} className="w-full max-w-[260px]" label={`Search ${title.toLowerCase()}`} />}
+      note={note}
+      actions={<SearchField value={search} onChange={setSearch} label={`Search ${title.toLowerCase()}`} />}
+      busy={loading}
+      flush
     >
-      {actionError && <Alert tone="danger" title="Something went wrong" onDismiss={() => setActionError(null)}>{actionError}</Alert>}
-      {error && <Alert tone="danger" title="Could not load jobs">{error}</Alert>}
-      <div aria-busy={loading || undefined}>
+      {actionError && <InlineError className="px-4 py-3" onDismiss={() => setActionError(null)}>{actionError}</InlineError>}
+      {error && <InlineError className="px-4 py-3">Could not load jobs: {error}</InlineError>}
+      <ul className="app-rows">
         {jobs.map((job) => (
           <JobItem
             key={job.id}
@@ -87,15 +87,12 @@ export const JobList = ({ title, jobType, mode = 'active', emptyText, onRefetchR
             {...handlers}
           />
         ))}
-        {!loading && jobs.length === 0 && (
-          <p className="border-t border-line py-8 font-sans text-body text-ink-3">
-            {q ? `No jobs match “${q}”.` : emptyText}
-          </p>
-        )}
-        {jobs.length > 0 && <div className="border-t border-line" />}
-      </div>
+      </ul>
+      {!loading && !error && jobs.length === 0 && (
+        <p className="pt-quiet m-0 p-4">{q ? `No jobs match “${q}”.` : emptyText}</p>
+      )}
       <Pagination page={page} pageCount={pageCount} onChange={setPage} />
       <p className="sr-only" aria-live="polite">{total} jobs</p>
-    </Section>
+    </Pane>
   );
 };
