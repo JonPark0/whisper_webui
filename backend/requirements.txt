@@ -1,12 +1,13 @@
 # FastAPI and server
-fastapi>=0.109.0,<0.120.0
+fastapi>=0.168.0,<1.0.0
+starlette>=1.6.0,<2.0.0
 uvicorn[standard]>=0.27.0,<0.35.0
-python-multipart>=0.0.6,<0.1.0
+python-multipart>=0.0.31,<0.1.0
 aiofiles>=23.2.1,<24.0.0
 
 # Core Whisper dependencies (from whisper_transcribe)
-transformers>=4.52.0,<5.0.0
-torch>=2.2.0,<2.6.0
+transformers>=5.25.0,<6.0.0
+torch>=2.13.0,<3.0.0  # in Docker the base image's torch is used instead
 librosa>=0.10.0,<0.11.0
 pydub>=0.25.0,<0.26.0
 ffmpeg-python>=0.2.0,<0.3.0
@@ -30,7 +31,7 @@ celery>=5.3.0,<6.0.0
 redis>=6.1.0,<7.0.0
 
 # Utilities
-python-dotenv>=1.0.0,<2.0.0
+python-dotenv>=1.2.2,<2.0.0
 pydantic>=2.5.3,<3.0.0
 pydantic-settings>=2.1.0,<3.0.0
 
