@@ -3,26 +3,28 @@ import { apiService } from '../services/api';
 import { useEngineInfo } from '../hooks/useEngineInfo';
 import { useStats } from '../hooks/useJobs';
 import { displayName, errorText, formatBytes, formatClock, formatSpan } from '../lib/format';
-import { PageSplit, Section } from '../components/layout/PageSplit';
+import { Pane, Workspace, useWorkspace } from '../components/layout/Workspace';
 import { JobList } from '../components/JobList';
 import { TranscribeOptions, DEFAULT_TRANSCRIBE_OPTIONS } from '../components/TranscribeOptions';
-import { Alert } from '../components/ui/Alert';
-import { Button } from '../components/ui/Button';
 import { AUDIO_EXTENSIONS, Dropzone } from '../components/ui/Dropzone';
+import { ErrorList } from '../components/ui/Feedback';
+import { Word } from '../components/ui/Word';
 
-export const StatsAside = ({ stats }) =>
-  stats ? (
-    <>
-      <span>{stats.running} running</span>
-      <span>{stats.queued} queued</span>
-      <span>
-        {stats.done_today} done today
-        {stats.audio_seconds_today > 0 && ` · ${formatSpan(stats.audio_seconds_today)} of audio`}
-      </span>
-    </>
-  ) : null;
+const PANES = {
+  side: [{ id: 'audio', title: 'Audio' }, { id: 'options', title: 'Options' }],
+  main: [{ id: 'queue', title: 'Queue' }],
+};
+
+const statsNote = (stats) =>
+  stats && [
+    `${stats.running} running`,
+    `${stats.queued} queued`,
+    `${stats.done_today} done today`,
+    stats.audio_seconds_today > 0 ? `${formatSpan(stats.audio_seconds_today)} of audio` : null,
+  ].filter(Boolean).join(' · ');
 
 export const TranscribePage = () => {
+  const workspace = useWorkspace('transcribe', PANES);
   const engineInfo = useEngineInfo();
   const { stats, refetch: refetchStats } = useStats();
   const [ready, setReady] = useState([]);
@@ -58,6 +60,7 @@ export const TranscribePage = () => {
   const submitAll = async () => {
     setSubmitting(true);
     const failed = [];
+    let queued = 0;
     for (const file of ready) {
       try {
         await apiService.createTranscribeJob(file.filename, {
@@ -67,6 +70,7 @@ export const TranscribePage = () => {
           start_time: null,
           end_time: null,
         });
+        queued += 1;
         setReady((prev) => prev.filter((r) => r.filename !== file.filename));
       } catch (err) {
         failed.push(`${displayName(file.filename)}: ${errorText(err, 'could not be queued')}`);
@@ -76,61 +80,66 @@ export const TranscribePage = () => {
     setSubmitting(false);
     refetchQueue.current?.();
     refetchStats();
+    // Errors show in the Audio pane; otherwise bring the queue into view.
+    if (failed.length) workspace.show('audio');
+    else if (queued) workspace.show('queue');
   };
 
   const totalSeconds = ready.reduce((sum, r) => sum + (r.duration || 0), 0);
 
   return (
-    <PageSplit
-      title="Transcribe"
-      description="Drop recordings, set options once, and queue them. Jobs keep running if you close this tab."
-      aside={<StatsAside stats={stats} />}
-    >
-      <Section title="Add audio">
-        <Dropzone onFiles={handleFiles} uploads={uploads} />
-        {errors.length > 0 && (
-          <Alert tone="danger" title={errors.length === 1 ? 'One file was not added' : `${errors.length} files were not added`} onDismiss={() => setErrors([])}>
-            <ul>{errors.map((e) => <li key={e}>{e}</li>)}</ul>
-          </Alert>
-        )}
-        {ready.length > 0 && (
-          <ul aria-label="Ready to queue" className="border-b border-line">
-            {ready.map((file) => (
-              <li key={file.filename} className="border-t border-line py-3 flex items-center gap-4">
-                <span className="flex-1 min-w-0 truncate font-sans text-body text-ink">{displayName(file.filename)}</span>
-                <span className="font-display text-caption font-light text-ink-3">
-                  {[file.duration != null ? formatClock(file.duration) : null, formatBytes(file.size)].filter(Boolean).join(' · ')}
-                </span>
-                <Button variant="link" onClick={() => setReady((prev) => prev.filter((r) => r.filename !== file.filename))}>
-                  Remove
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
-
-      <Section title="Options">
-        <TranscribeOptions value={options} onChange={setOptions} engineInfo={engineInfo} />
-        <div className="flex flex-wrap items-center gap-4">
-          <p className="flex-1 font-display text-caption font-light text-ink-3">
+    <Workspace
+      workspace={workspace}
+      sideContent={
+        <>
+          <Pane id="audio" title="Audio" grow="45%" flush>
+            <div className="p-4 flex flex-col gap-4">
+              <Dropzone onFiles={handleFiles} uploads={uploads} />
+              <ErrorList errors={errors} onDismiss={() => setErrors([])} className="pt-caption" />
+            </div>
+            {ready.length > 0 && (
+              <ul aria-label="Ready to queue" className="app-rows">
+                {ready.map((file) => (
+                  <li key={file.filename} className="app-row">
+                    <span className="app-name" title={displayName(file.filename)}>{displayName(file.filename)}</span>
+                    <span className="pt-quiet pt-tnum">
+                      {[file.duration != null ? formatClock(file.duration) : null, formatBytes(file.size)].filter(Boolean).join(' · ')}
+                    </span>
+                    <Word quiet onClick={() => setReady((prev) => prev.filter((r) => r.filename !== file.filename))}>
+                      Remove
+                    </Word>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Pane>
+          <Pane id="options" title="Options" note="Apply to every file" grow="55%">
+            <TranscribeOptions value={options} onChange={setOptions} engineInfo={engineInfo} />
+          </Pane>
+        </>
+      }
+      foot={
+        <>
+          <span className="pt-caption pt-quiet pt-tnum">
             {ready.length
-              ? `${ready.length} file${ready.length === 1 ? '' : 's'}${totalSeconds ? ` · ${formatSpan(totalSeconds)}` : ''} · options apply to all`
-              : 'Add audio files to queue them'}
-          </p>
-          <Button onClick={submitAll} disabled={!ready.length} loading={submitting}>
-            {ready.length > 1 ? `Add ${ready.length} files to queue` : 'Add to queue'}
-          </Button>
-        </div>
-      </Section>
-
+              ? `${ready.length} file${ready.length === 1 ? '' : 's'}${totalSeconds ? ` · ${formatSpan(totalSeconds)}` : ''}`
+              : 'No files yet'}
+          </span>
+          <Word onClick={submitAll} disabled={!ready.length || submitting} aria-busy={submitting || undefined}>
+            {submitting ? 'Adding…' : 'Add to Queue'}
+          </Word>
+        </>
+      }
+    >
       <JobList
+        paneId="queue"
         title="Queue"
+        note={statsNote(stats)}
         jobType="transcribe"
-        emptyText="Nothing queued yet — added files show up here with live progress."
+        emptyText="Nothing queued yet. Added files show up here with live progress."
         onRefetchReady={onRefetchReady}
         runningCount={stats?.running ?? 0}
       />
-    </PageSplit>
+    </Workspace>
   );
 };

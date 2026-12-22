@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { apiService } from '../services/api';
@@ -9,21 +9,26 @@ import {
 } from '../lib/format';
 import { contentBody, parseSegments, toPlainText, toSrt } from '../lib/transcript';
 import { TranscriptSegment } from '../components/TranscriptSegment';
-import { Alert } from '../components/ui/Alert';
-import { Button } from '../components/ui/Button';
+import { Pane, Workspace, useWorkspace } from '../components/layout/Workspace';
+import { InlineError, Progress } from '../components/ui/Feedback';
 import { SearchField } from '../components/ui/Field';
 import { Icon } from '../components/ui/Icon';
-import { ProgressBar } from '../components/ui/ProgressBar';
-import { StatusBadge } from '../components/ui/StatusBadge';
+import { Word, WordLink } from '../components/ui/Word';
 
 const SPEEDS = [1, 1.25, 1.5, 2];
 const MANUAL_SCROLL_PAUSE_MS = 4000;
 
-// Figma "Transcript v2": its own route instead of a modal, so it can be
-// bookmarked and shared.
+const PANES = {
+  side: [{ id: 'details', title: 'Details' }, { id: 'export', title: 'Export' }],
+  main: [{ id: 'transcript', title: 'Transcript' }],
+  initial: 'transcript',
+};
+const STATUS = { pending: 'Queued', processing: 'Processing', completed: 'Done', failed: 'Failed' };
+
+// Its own route, so a transcript can be bookmarked and shared.
 export const TranscriptPage = () => {
   const { jobId } = useParams();
-  const navigate = useNavigate();
+  const workspace = useWorkspace('transcript', PANES);
   const engineInfo = useEngineInfo();
   const [job, setJob] = useState(null);
   const [result, setResult] = useState(null);
@@ -117,178 +122,157 @@ export const TranscriptPage = () => {
   const copyText = async () => {
     try {
       await navigator.clipboard.writeText(toPlainText(result.content, segments));
-      setNotice({ tone: 'success', text: 'Transcript copied to the clipboard.' });
+      setNotice({ text: 'Transcript copied to the clipboard.' });
     } catch {
-      setNotice({ tone: 'danger', text: 'The browser blocked clipboard access.' });
+      setNotice({ error: true, text: 'The browser blocked clipboard access.' });
     }
   };
   const downloadMd = async () => {
     try {
       downloadBlob(await apiService.downloadResult(jobId), `${base}.md`);
     } catch (err) {
-      setNotice({ tone: 'danger', text: errorText(err, 'Download failed') });
+      setNotice({ error: true, text: errorText(err, 'Download failed') });
     }
   };
   const downloadText = (text, ext, type) => downloadBlob(new Blob([text], { type }), `${base}.${ext}`);
   const cleanUp = async () => {
     try {
       await apiService.createEnhanceJob(Number(jobId), {});
-      setNotice({ tone: 'success', text: 'Clean-up queued. Follow it on the Enhance page.', link: '/enhance' });
+      setNotice({ text: 'Clean-up queued. Follow it on the Enhance page.', link: '/enhance' });
     } catch (err) {
-      setNotice({ tone: 'danger', text: errorText(err, 'Could not queue the clean-up') });
+      setNotice({ error: true, text: errorText(err, 'Could not queue the clean-up') });
     }
   };
 
-  if (error) {
-    return (
-      <main className="px-6 lg:px-40 py-16 max-w-3xl">
-        <Alert tone="danger" title="Transcript unavailable">{error}</Alert>
-        <Button variant="link" className="mt-4" onClick={() => navigate(-1)}>← Back</Button>
-      </main>
-    );
-  }
-  if (!job) return <main className="px-6 lg:px-40 py-16 font-sans text-body text-ink-3">Loading…</main>;
+  const started = parseUtc(job?.started_at);
+  const finished = parseUtc(job?.completed_at);
+  const enhance = job?.job_type === 'enhance';
+  const hasPlayer = job?.job_type === 'transcribe' && segments.length > 0;
+  const canCleanUp = job?.job_type === 'transcribe' && engineInfo?.enhancer_configured;
 
-  const started = parseUtc(job.started_at);
-  const finished = parseUtc(job.completed_at);
-  const backTo = job.job_type === 'enhance' ? '/enhance' : '/';
-  const hasPlayer = job.job_type === 'transcribe' && segments.length > 0;
-  const canCleanUp = job.job_type === 'transcribe' && engineInfo?.enhancer_configured;
+  const facts = job ? [
+    ['File', title],
+    ['Status', STATUS[job.status] || job.status],
+    ['Length', job.audio_duration ? formatClock(job.audio_duration) : null],
+    ['Made by', enhance ? 'Gemini clean-up' : engineInfo?.engine],
+    ['Lines', segments.length || null],
+    [enhance ? 'Cleaned up' : 'Transcribed', finished && job.status === 'completed' ? formatDate(job.completed_at) : null],
+    ['Took', started && finished ? formatSpan((finished - started) / 1000) : null],
+  ].filter(([, value]) => value != null && value !== '') : [];
+
+  const player = hasPlayer && (
+    <div className="app-player">
+      <Word onClick={togglePlay} icon={<Icon name={playing ? 'pause' : 'play'} />}>{playing ? 'Pause' : 'Play'}</Word>
+      <span className="app-player__seek">
+        <input
+          type="range"
+          min={0}
+          max={duration || 0}
+          step={0.1}
+          value={Math.min(time, duration || 0)}
+          onChange={(e) => seek(Number(e.target.value))}
+          aria-label="Seek"
+          aria-valuetext={formatClock(time)}
+          className="pt-slider"
+        />
+      </span>
+      <span className="pt-caption pt-tnum">{formatClock(time)} / {formatClock(duration)}</span>
+      <Word onClick={cycleSpeed} title="Playback speed" className="pt-tnum">
+        {`${Number.isInteger(speed) ? speed.toFixed(1) : speed}×`}
+      </Word>
+      <audio
+        ref={audioRef}
+        src={result.audio_url}
+        preload="metadata"
+        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+        onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => setPlaying(false)}
+      />
+    </div>
+  );
 
   return (
-    <main>
-      <div className="px-6 lg:px-40 py-2 flex flex-wrap items-center gap-x-5 gap-y-1">
-        <Link to={backTo} className="font-display text-label text-ink-2 hover:text-ink">← Back to queue</Link>
-        {result && (
-          <div className="ml-auto flex flex-wrap items-center gap-x-5">
-            <Button variant="link" onClick={copyText}>Copy text</Button>
-            <Button variant="link" onClick={downloadMd}>Download .md</Button>
-            {segments.length > 0 && <Button variant="link" onClick={() => downloadText(toSrt(segments), 'srt', 'application/x-subrip')}>.srt</Button>}
-            <Button variant="link" onClick={() => downloadText(toPlainText(result.content, segments), 'txt', 'text/plain')}>.txt</Button>
-            {canCleanUp && (
-              <>
-                <span className="font-display text-label text-ink-3" aria-hidden="true">|</span>
-                <Button variant="link-strong" onClick={cleanUp}>Clean up with Gemini</Button>
-              </>
-            )}
-          </div>
-        )}
-      </div>
-
-      <header className="px-6 pt-14 pb-10 flex flex-col items-center gap-2.5 text-center">
-        <h1 className="font-display text-[40px] leading-[48px] lg:text-display font-light text-ink break-all">{title}</h1>
-        <p className="font-sans text-body text-ink-2">
-          {[job.audio_duration ? `${formatClock(job.audio_duration)} of audio` : null,
-            job.job_type === 'transcribe' ? engineInfo?.engine : 'Gemini clean-up',
-            segments.length ? `${segments.length} segments` : null].filter(Boolean).join(' · ')}
-        </p>
-        <div className="flex items-center gap-3">
-          <StatusBadge status={job.status} />
-          {finished && (
-            <span className="font-display text-caption font-light text-ink-3">
-              {job.job_type === 'enhance' ? 'Cleaned up' : 'Transcribed'} on {formatDate(job.completed_at)}
-              {started ? ` · in ${formatSpan((finished - started) / 1000)}` : ''}
-            </span>
-          )}
-        </div>
-      </header>
-
-      {notice && (
-        <div className="px-6 max-w-[760px] mx-auto mb-6">
-          <Alert tone={notice.tone} onDismiss={() => setNotice(null)}>
-            {notice.text} {notice.link && <Link to={notice.link} className="underline underline-offset-4">Open</Link>}
-          </Alert>
-        </div>
-      )}
-
-      {job.status === 'completed' && !result && (
-        <p className="px-6 max-w-[760px] mx-auto pb-24 font-sans text-body text-ink-3" aria-live="polite">Loading the transcript…</p>
-      )}
-
-      {job.status !== 'completed' && (
-        <div className="px-6 max-w-[760px] mx-auto pb-24 flex flex-col gap-3">
-          {job.status === 'failed' ? (
-            <Alert tone="danger" title="This job failed">{job.error_message}</Alert>
-          ) : (
-            <>
-              <p className="font-sans text-body text-ink-2">{job.stage_message || 'Waiting in the queue'}</p>
-              <ProgressBar value={job.progress} showValue label="Job progress" />
-            </>
-          )}
-        </div>
-      )}
-
-      {hasPlayer && (
-        <div className="sticky top-0 z-10 bg-surface border-y border-line">
-          <div className="max-w-[760px] mx-auto px-6 py-3.5 flex flex-wrap items-center gap-x-5 gap-y-2">
-            <button
-              type="button"
-              onClick={togglePlay}
-              aria-label={playing ? 'Pause' : 'Play'}
-              className="h-10 w-10 shrink-0 rounded-full bg-accent text-on-accent flex items-center justify-center hover:bg-accent-hover"
-            >
-              <Icon name={playing ? 'pause' : 'play'} size={18} strokeWidth={3} />
-            </button>
-            <span className="font-mono text-mono text-ink">{formatClock(time)}</span>
-            <input
-              type="range"
-              min={0}
-              max={duration || 0}
-              step={0.1}
-              value={Math.min(time, duration || 0)}
-              onChange={(e) => seek(Number(e.target.value))}
-              aria-label="Seek"
-              className="flex-1 min-w-[120px] accent-[var(--color-accent-default)]"
-            />
-            <span className="font-mono text-mono text-ink-3">{formatClock(duration)}</span>
-            <button type="button" onClick={cycleSpeed} className="font-display text-label text-ink-2 hover:text-ink" aria-label="Playback speed">
-              {Number.isInteger(speed) ? speed.toFixed(1) : speed}×
-            </button>
-            <form
-              onSubmit={(e) => { e.preventDefault(); nextMatch(); }}
-              className="basis-full sm:basis-[200px] flex flex-col"
-            >
-              <SearchField value={query} onChange={setQuery} placeholder="Find in transcript" label="Find in transcript" />
-              {query && <span className="font-display text-caption font-light text-ink-3 pt-1" aria-live="polite">{matches.length} matches · Enter for next</span>}
-            </form>
-            <audio
-              ref={audioRef}
-              src={result.audio_url}
-              preload="metadata"
-              onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
-              onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
-              onPlay={() => setPlaying(true)}
-              onPause={() => setPlaying(false)}
-              onEnded={() => setPlaying(false)}
-            />
-          </div>
-        </div>
-      )}
-
-      {result && (
-        <div className="px-6 pt-8 pb-16">
-          <div className="max-w-[760px] mx-auto">
-            {segments.length > 0 ? (
-              <div className="flex flex-col gap-0.5">
-                {segments.map((seg) => (
-                  <TranscriptSegment
-                    key={seg.id}
-                    ref={(el) => { segmentRefs.current[seg.id] = el; }}
-                    segment={seg}
-                    active={seg.id === activeId}
-                    query={query}
-                    onSeek={seek}
-                  />
+    <Workspace
+      workspace={workspace}
+      sideContent={
+        <>
+          <Pane id="details" title="Details">
+            <dl className="app-facts pt-tnum">
+              {facts.map(([label, value]) => [<dt key={label}>{label}</dt>, <dd key={`${label}-v`}>{value}</dd>])}
+            </dl>
+          </Pane>
+          <Pane id="export" title="Export">
+            {result ? (
+              <div className="flex flex-col items-start gap-2">
+                <Word onClick={copyText}>Copy Text</Word>
+                <Word onClick={downloadMd}>Download .md</Word>
+                {segments.length > 0 && <Word onClick={() => downloadText(toSrt(segments), 'srt', 'application/x-subrip')}>Download .srt</Word>}
+                <Word onClick={() => downloadText(toPlainText(result.content, segments), 'txt', 'text/plain')}>Download .txt</Word>
+                {canCleanUp && <Word onClick={cleanUp}>Clean Up with Gemini</Word>}
+                {notice && (notice.error ? (
+                  <InlineError className="pt-caption" onDismiss={() => setNotice(null)}>{notice.text}</InlineError>
+                ) : (
+                  <p className="pt-caption m-0 flex flex-wrap items-baseline gap-x-4" role="status">
+                    <span>{notice.text}</span>
+                    {notice.link && <WordLink to={notice.link}>Open</WordLink>}
+                    <Word quiet onClick={() => setNotice(null)}>Dismiss</Word>
+                  </p>
                 ))}
               </div>
             ) : (
-              <article className="prose max-w-none font-sans prose-headings:font-display prose-headings:font-light">
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>{contentBody(result.content)}</ReactMarkdown>
-              </article>
+              <p className="pt-hint">Available once the transcript is done.</p>
             )}
-          </div>
-        </div>
-      )}
-    </main>
+          </Pane>
+        </>
+      }
+    >
+      <Pane
+        id="transcript"
+        title="Transcript"
+        heading={
+          <>
+            <WordLink quiet to={enhance ? '/enhance' : '/'}>Back</WordLink>
+            <h2 className="pt-pane__title pt-mono min-w-0 truncate" title={title}>{title || 'Transcript'}</h2>
+          </>
+        }
+        note={query ? `${matches.length} match${matches.length === 1 ? '' : 'es'} · Enter for next` : undefined}
+        actions={hasPlayer && (
+          <form className="contents" onSubmit={(e) => { e.preventDefault(); nextMatch(); }}>
+            <SearchField value={query} onChange={setQuery} placeholder="Find" label="Find in transcript" />
+          </form>
+        )}
+        bar={player}
+        flush={segments.length > 0}
+      >
+        {error && <InlineError>{error}</InlineError>}
+        {!error && !job && <p className="pt-quiet m-0">Loading…</p>}
+        {job?.status === 'completed' && !result && !error && (
+          <p className="pt-quiet m-0" aria-live="polite">Loading the transcript…</p>
+        )}
+        {job?.status === 'failed' && <InlineError>{job.error_message || 'Failed without an error message'}</InlineError>}
+        {(job?.status === 'pending' || job?.status === 'processing') && (
+          <Progress value={job.progress} label="Job progress">
+            {job.status === 'pending' ? 'Queued' : `Processing · ${Math.round(job.progress)}%${job.stage_message ? ` · ${job.stage_message}` : ''}`}
+          </Progress>
+        )}
+        {segments.map((seg) => (
+          <TranscriptSegment
+            key={seg.id}
+            ref={(el) => { segmentRefs.current[seg.id] = el; }}
+            segment={seg}
+            active={seg.id === activeId}
+            query={query}
+            onSeek={seek}
+          />
+        ))}
+        {result && segments.length === 0 && (
+          <article className="app-prose">
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>{contentBody(result.content)}</ReactMarkdown>
+          </article>
+        )}
+      </Pane>
+    </Workspace>
   );
 };

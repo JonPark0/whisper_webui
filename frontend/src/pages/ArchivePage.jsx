@@ -1,14 +1,19 @@
-import { PageSplit } from '../components/layout/PageSplit';
+import { Workspace, useWorkspace } from '../components/layout/Workspace';
 import { JobList } from '../components/JobList';
 
-// Not in Figma v2: the Transcribe screen's list pattern with Restore/Delete.
+const PANES = { main: [{ id: 'archive', title: 'Archive' }] };
+
 export default function ArchivePage() {
+  const workspace = useWorkspace('archive', PANES);
   return (
-    <PageSplit
-      title="Archive"
-      description="Archived transcriptions and clean-ups. They are hidden from the queues; restore them any time. Deleting removes the transcript file for good."
-    >
-      <JobList title="Archived jobs" mode="archive" emptyText="Nothing archived yet." />
-    </PageSplit>
+    <Workspace workspace={workspace}>
+      <JobList
+        paneId="archive"
+        title="Archive"
+        note="Hidden from the queues until restored"
+        mode="archive"
+        emptyText="Nothing archived yet."
+      />
+    </Workspace>
   );
 }
