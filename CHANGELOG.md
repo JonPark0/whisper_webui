@@ -11,6 +11,10 @@ All notable changes to this project will be documented in this file.
   (`frontend/src/styles`). Theme, layout reset, engine details and links moved from the footer
   into a Settings sheet. The app is titled "Whisper WebUI".
 
+### Fixed
+- Uploaded file names keep Korean and other non-Latin letters instead of turning them into `_`.
+  Files uploaded before this change keep their old names.
+
 ### Security
 - Frontend: react-router 7, Vite 7, axios 1.22 and refreshed transitive packages; `npm audit`
   reports 0 vulnerabilities (was 24). Removed the unused `@tanstack/react-table` and
