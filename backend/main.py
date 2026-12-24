@@ -11,6 +11,7 @@ import logging
 import uuid
 import mimetypes
 import re
+import unicodedata
 from datetime import datetime
 from typing import List
 
@@ -52,6 +53,11 @@ app.add_middleware(
 app.mount("/api/uploads", StaticFiles(directory=str(settings.upload_dir)), name="uploads")
 
 
+# Filesystems cap a name at 255 bytes (a Hangul syllable takes 3). Leave room for
+# the suffixes added later: "_<8 hex>", "_<job id>" and "_enhanced.md".
+MAX_STEM_BYTES = 200
+
+
 def sanitize_filename(filename: str) -> str:
     """
     Sanitize filename to prevent path traversal attacks
@@ -61,9 +67,12 @@ def sanitize_filename(filename: str) -> str:
     # Get just the filename without any path components
     filename = Path(filename).name
 
-    # Remove or replace dangerous characters
-    # Keep only alphanumeric, dots, hyphens, and underscores
-    safe_filename = re.sub(r'[^a-zA-Z0-9._-]', '_', filename)
+    # macOS sends Hangul decomposed into jamo (NFD); store composed syllables
+    filename = unicodedata.normalize("NFC", filename)
+
+    # Keep letters and digits of any script (Hangul included), dots, hyphens,
+    # and underscores; replace everything else
+    safe_filename = re.sub(r'[^\w.-]', '_', filename)
 
     # Ensure filename is not empty and doesn't start with a dot
     if not safe_filename or safe_filename.startswith('.'):
@@ -189,7 +198,7 @@ async def upload_audio(file: UploadFile = File(...)):
 
     # Generate unique filename to prevent collisions
     unique_id = str(uuid.uuid4())[:8]
-    name_without_ext = Path(safe_filename).stem
+    name_without_ext = Path(safe_filename).stem.encode("utf-8")[:MAX_STEM_BYTES].decode("utf-8", "ignore")
     unique_filename = f"{name_without_ext}_{unique_id}{file_ext}"
 
     file_path = settings.upload_dir / unique_filename

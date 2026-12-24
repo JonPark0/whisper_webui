@@ -161,8 +161,12 @@ def sanitize_filename(filename: str) -> str:
     # Get just the filename without any path components
     filename = Path(filename).name
 
-    # Remove or replace dangerous characters
-    safe_filename = re.sub(r'[^a-zA-Z0-9._-]', '_', filename)
+    # macOS sends Hangul decomposed into jamo (NFD); store composed syllables
+    filename = unicodedata.normalize("NFC", filename)
+
+    # Keep letters and digits of any script (Hangul included), dots, hyphens,
+    # and underscores; replace everything else
+    safe_filename = re.sub(r'[^\w.-]', '_', filename)
 
     # Ensure filename is not empty and doesn't start with a dot
     if not safe_filename or safe_filename.startswith('.'):
@@ -188,7 +192,7 @@ def sanitize_filename(filename: str) -> str:
 
 ```python
 unique_id = str(uuid.uuid4())[:8]
-name_without_ext = Path(safe_filename).stem
+name_without_ext = Path(safe_filename).stem.encode("utf-8")[:MAX_STEM_BYTES].decode("utf-8", "ignore")
 unique_filename = f"{name_without_ext}_{unique_id}{file_ext}"
 ```
 
