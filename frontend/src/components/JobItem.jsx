@@ -39,30 +39,35 @@ const metaFor = (job, now) =>
     .filter(Boolean)
     .join(' · ');
 
-export const JobItem = ({ job, jobsAhead, now, onDownload, onArchive, onRestore, onDelete }) => {
+export const JobItem = ({ job, jobsAhead, now, onDownload, onArchive, onRestore, onDelete, selected, onToggle, selectDisabled }) => {
   const done = job.status === 'completed';
   const name = jobTitle(job);
   return (
-    <li className="app-job" aria-label={name}>
-      <div className="app-job__top">
-        <h3 className="app-job__name" title={name}>{name}</h3>
-        <div className="app-job__acts">
-          {done && <WordLink to={`/jobs/${job.id}`}>View</WordLink>}
-          {done && onDownload && <Word onClick={() => onDownload(job)}>Download</Word>}
-          {done && onArchive && <Word quiet onClick={() => onArchive(job)}>Archive</Word>}
-          {onRestore && <Word quiet onClick={() => onRestore(job)}>Restore</Word>}
-          {onDelete && <Word quiet onClick={() => onDelete(job)}>Delete</Word>}
+    <li className="app-pick" aria-label={name}>
+      <label className="app-pick__box pt-check">
+        <input type="checkbox" checked={selected} disabled={selectDisabled} onChange={() => onToggle(job)} aria-label={`Select ${name} #${job.id}`} />
+      </label>
+      <div className="app-job">
+        <div className="app-job__top">
+          <h3 className="app-job__name" title={name}>{name}</h3>
+          <div className="app-job__acts">
+            {done && <WordLink to={`/jobs/${job.id}`}>View</WordLink>}
+            {done && onDownload && <Word onClick={() => onDownload(job)}>Download</Word>}
+            {done && onArchive && <Word quiet onClick={() => onArchive(job)}>Archive</Word>}
+            {onRestore && <Word quiet onClick={() => onRestore(job)}>Restore</Word>}
+            {onDelete && <Word quiet onClick={() => onDelete(job)}>Delete</Word>}
+          </div>
         </div>
-      </div>
-      {job.status === 'failed' && (
-        <InlineError className="pt-caption">{job.error_message || 'Failed without an error message'}</InlineError>
-      )}
-      {job.status === 'processing' && (
-        <Progress value={job.progress} label={`${name} progress`}>{statusFor(job, jobsAhead)}</Progress>
-      )}
-      <div className="pt-caption pt-tnum flex flex-wrap gap-x-4">
-        {(done || job.status === 'pending') && <span>{statusFor(job, jobsAhead)}</span>}
-        <span className="pt-quiet">{metaFor(job, now)}</span>
+        {job.status === 'failed' && (
+          <InlineError className="pt-caption">{job.error_message || 'Failed without an error message'}</InlineError>
+        )}
+        {job.status === 'processing' && (
+          <Progress value={job.progress} label={`${name} progress`}>{statusFor(job, jobsAhead)}</Progress>
+        )}
+        <div className="pt-caption pt-tnum flex flex-wrap gap-x-4">
+          {(done || job.status === 'pending') && <span>{statusFor(job, jobsAhead)}</span>}
+          <span className="pt-quiet">{metaFor(job, now)}</span>
+        </div>
       </div>
     </li>
   );

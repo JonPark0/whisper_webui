@@ -11,6 +11,10 @@ All notable changes to this project will be documented in this file.
   (`frontend/src/styles`). Theme, layout reset, engine details and links moved from the footer
   into a Settings sheet. The app is titled "Whisper WebUI".
 
+### Added
+- Job lists have checkboxes: select jobs one by one or a page at a time, then archive, restore
+  or delete them together.
+
 ### Fixed
 - Uploaded file names keep Korean and other non-Latin letters instead of turning them into `_`.
   Files uploaded before this change keep their old names.
