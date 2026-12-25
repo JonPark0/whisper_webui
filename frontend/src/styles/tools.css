@@ -142,6 +142,14 @@ textarea.pt-input{resize:vertical;min-height:calc(var(--s) * 10)}
 .app-job__name{flex:1 1 200px;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--font-mono);font-size:14px;font-weight:inherit;font-variant-ligatures:none}
 .app-job__acts{display:flex;align-items:center;gap:calc(var(--s) * 2);font-size:13px}
 
+/* Selecting jobs: a checkbox beside each job, a bar that stays above the list */
+.app-pick{display:flex;align-items:flex-start}
+.app-pick .app-job{flex:1;min-width:0;padding-left:0}
+.app-pick__box{display:flex;flex:none;padding:calc(var(--s) * 2) calc(var(--s) * 1.5) calc(var(--s) * 2) calc(var(--s) * 2);cursor:pointer}
+.app-bulk{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;align-items:center;gap:0 calc(var(--s) * 2);min-height:calc(var(--s) * 5);padding:0 calc(var(--s) * 2);border-bottom:1px solid var(--line);background:var(--paper);font-size:13px}
+.app-bulk__all{display:flex;align-items:center;gap:calc(var(--s) * 1.5);min-height:var(--row);cursor:pointer}
+.app-bulk__acts{display:flex;align-items:center;gap:calc(var(--s) * 2);margin-left:auto}
+
 /* Transcript */
 .app-segment{display:flex;gap:calc(var(--s) * 3);width:100%;padding:var(--s) calc(var(--s) * 2);background:none;border:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
 .app-segment__time{flex:none;min-width:7ch;padding-top:3px;text-align:right;font-family:var(--font-mono);font-size:13px;color:var(--quiet);font-variant-numeric:tabular-nums}
@@ -183,7 +191,7 @@ textarea.pt-input{resize:vertical;min-height:calc(var(--s) * 10)}
   .pt-input{min-height:var(--hit);font-size:max(1rem,1em)}
   .pt-slider{min-height:28px}
   .pt-pane__head{height:var(--bar)}
-  .app-row{min-height:var(--hit)}
+  .app-row,.app-bulk__all{min-height:var(--hit)}
 }
 @media (max-width:768px){
   .app-job__name{flex-basis:100%}
